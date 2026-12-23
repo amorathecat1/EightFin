@@ -1,6 +1,6 @@
 Package: org.eightfin.client
 Name: EightFin
-Version: 0.8.0
+Version: 0.8.1
 Architecture: iphoneos-arm
 Maintainer: EightFin contributors
 Author: Luke

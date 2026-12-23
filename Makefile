@@ -11,3 +11,8 @@ EightFin_FRAMEWORKS = UIKit Foundation AVKit AVFoundation Security SystemConfigu
 EightFin_CFLAGS = -fobjc-arc -Werror=unguarded-availability
 
 include $(THEOS_MAKE_PATH)/application.mk
+
+
+# Seal the final resources as well as the Mach-O before Theos creates the IPA.
+after-stage::
+	$(TARGET_CODESIGN) $(TARGET_CODESIGN_FLAGS) "$(THEOS_STAGING_DIR)/Applications/EightFin.app"
