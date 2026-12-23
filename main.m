@@ -84,13 +84,89 @@ static BOOL NFLimitedDecoder(void) {
     return limited;
 }
 
-static NSInteger NFStreamingBitrate(void) {
+// Existing bitrate preferences remain valid; negative values are special modes.
+static NSInteger NFQualityMode(void) {
     NSInteger b = [[NSUserDefaults standardUserDefaults]
         integerForKey:@"EightFin.StreamingBitrate"];
+    NSArray *valid = @[@(-2), @(-1), @800000, @1000000, @1500000,
+                      @2000000, @2500000, @4000000, @6000000, @8000000];
+    return [valid containsObject:@(b)] ? b : 1500000;
+}
 
-    return (b == 800000 || b == 1500000 ||
-            b == 2500000 || b == 4000000)
-        ? b : 1500000;
+static NSInteger NFAutomaticBitrate(void) {
+    struct sockaddr_in address = {0};
+    address.sin_len = sizeof(address);
+    address.sin_family = AF_INET;
+    SCNetworkReachabilityRef route = SCNetworkReachabilityCreateWithAddress(
+        NULL, (const struct sockaddr *)&address);
+    SCNetworkReachabilityFlags flags = 0;
+    BOOL known = route && SCNetworkReachabilityGetFlags(route, &flags);
+    if (route) CFRelease(route);
+    // Conservative initial cap based on the active network interface.
+    return known && (flags & kSCNetworkReachabilityFlagsReachable) &&
+        !(flags & kSCNetworkReachabilityFlagsIsWWAN) ? 4000000 : 1500000;
+}
+
+static NSInteger NFStreamingBitrate(void) {
+    NSInteger mode = NFQualityMode();
+    return mode == -2 ? NFAutomaticBitrate() : (mode == -1 ? 8000000 : mode);
+}
+
+static NSInteger NFResolutionPreference(void) {
+    NSInteger height = [[NSUserDefaults standardUserDefaults]
+        integerForKey:@"EightFin.ResolutionLimit"];
+    return (height == 480 || height == 720 || height == 1080) ? height : 0;
+}
+
+static NSInteger NFMaximumHeight(void) {
+    NSInteger deviceLimit = NFLimitedDecoder() ? 720 : 1080;
+    NSInteger selected = NFResolutionPreference();
+    return selected ? MIN(selected, deviceLimit) : deviceLimit;
+}
+
+static NSInteger NFMaximumWidth(void) {
+    NSInteger height = NFMaximumHeight();
+    return height == 480 ? 854 : (height == 720 ? 1280 : 1920);
+}
+
+static BOOL NFNumberInRange(id value, double low, double high) {
+    return [value isKindOfClass:[NSNumber class]] &&
+           [value doubleValue] >= low && [value doubleValue] <= high;
+}
+
+// Direct MP4 is deliberately restricted to known-compatible, single-track media.
+// Unknown metadata, subtitles and other formats use the existing HLS path.
+static BOOL NFCanDirectPlay(NSDictionary *source, NSNumber *audio,
+                            NSInteger bitrate, NSInteger width, NSInteger height) {
+    if (![source[@"SupportsDirectPlay"] isEqual:@YES] ||
+        ![source[@"Container"] isKindOfClass:[NSString class]] ||
+        ![[source[@"Container"] lowercaseString] isEqualToString:@"mp4"] ||
+        !NFNumberInRange(source[@"Bitrate"], 1, bitrate) ||
+        ![source[@"MediaStreams"] isKindOfClass:[NSArray class]])
+        return NO;
+    NSDictionary *video = nil, *sound = nil;
+    for (id entry in source[@"MediaStreams"]) {
+        if (![entry isKindOfClass:[NSDictionary class]]) return NO;
+        if ([entry[@"Type"] isEqual:@"Video"]) {
+            if (video) return NO;
+            video = entry;
+        } else if ([entry[@"Type"] isEqual:@"Audio"]) {
+            if (sound) return NO;
+            sound = entry;
+        }
+    }
+    return [video[@"Codec"] isEqual:@"h264"] &&
+        [sound[@"Codec"] isEqual:@"aac"] &&
+        NFNumberInRange(video[@"Width"], 1, width) &&
+        NFNumberInRange(video[@"Height"], 1, height) &&
+        NFNumberInRange(video[@"BitDepth"], 8, 8) &&
+        NFNumberInRange(video[@"Level"], 1, NFLimitedDecoder() ? 31 : 41) &&
+        NFNumberInRange(video[@"RealFrameRate"], 1, 30) &&
+        [video[@"Profile"] isKindOfClass:[NSString class]] &&
+        [@[@"baseline", @"constrained baseline", @"main", @"high"]
+            containsObject:[video[@"Profile"] lowercaseString]] &&
+        NFNumberInRange(sound[@"Channels"], 1, 2) &&
+        (!audio || [sound[@"Index"] isEqual:audio]);
 }
 
 
@@ -1559,6 +1635,11 @@ typedef void (^NFBackgroundSessionCompletion)(void);
 @property (assign, nonatomic) BOOL didStop;
 @property (assign, nonatomic) BOOL observingPlaybackEnd;
 @property (copy, nonatomic) NSString *playMethod;
+@property (assign, nonatomic) NSInteger requestedBitrate;
+@property (strong, nonatomic) UILabel *statsLabel;
+@property (strong, nonatomic) NSTimer *statsTimer;
+@property (copy, nonatomic) void (^directFallback)(long long);
+- (void)refreshPlaybackStats:(NSTimer *)timer;
 // File locale riprodotto: se il server non risponde la posizione
 // finisce nella coda di sync offline invece di andare persa.
 @property (copy, nonatomic) NSURL *localFileURL;
@@ -1582,6 +1663,9 @@ typedef void (^NFBackgroundSessionCompletion)(void);
             audio:(NSNumber *)audio
          subtitle:(NSNumber *)subtitle
          sourceId:(NSString *)sourceId;
+- (void)playItem:(NSDictionary *)item audio:(NSNumber *)audio
+         subtitle:(NSNumber *)subtitle sourceId:(NSString *)sourceId
+      forceTranscode:(BOOL)forceTranscode;
 @end
 
 
@@ -2151,14 +2235,32 @@ forRowAtIndexPath:(NSIndexPath *)indexPath {
             audio:(NSNumber *)audio
          subtitle:(NSNumber *)subtitle
          sourceId:(NSString *)sourceId {
+    [self playItem:item audio:audio subtitle:subtitle sourceId:sourceId
+        forceTranscode:NO];
+}
+
+- (void)playItem:(NSDictionary *)item audio:(NSNumber *)audio
+         subtitle:(NSNumber *)subtitle sourceId:(NSString *)sourceId
+      forceTranscode:(BOOL)forceTranscode {
     NSString *itemId = item[@"Id"];
 
     if (!subtitle)
         subtitle = NFDefaultSubtitleChoice();
 
+    NSInteger bitrate = NFStreamingBitrate();
+    NSInteger width = NFMaximumWidth(), height = NFMaximumHeight();
+    BOOL tryDirect = !forceTranscode && NFQualityMode() < 0 &&
+        subtitle && subtitle.integerValue == -1 &&
+        ![item[@"Type"] isEqual:@"Audio"];
+    NSString *server = [NFServer copy], *user = [NFUser copy];
+
     NSDictionary *profile = @{
         @"Name": @"EightFin iOS 8/9",
-        @"DirectPlayProfiles": @[],
+        @"MaxStreamingBitrate": @(bitrate),
+        @"DirectPlayProfiles": tryDirect ? @[
+            @{@"Container": @"mp4", @"Type": @"Video",
+              @"VideoCodec": @"h264", @"AudioCodec": @"aac"}
+        ] : @[],
         @"TranscodingProfiles": @[
             @{
                 @"Container": @"ts",
@@ -2195,9 +2297,9 @@ forRowAtIndexPath:(NSIndexPath *)indexPath {
                     NFCodecLimit(@"VideoLevel",
                         NFLimitedDecoder() ? @"31" : @"41"),
                     NFCodecLimit(@"Width",
-                        NFLimitedDecoder() ? @"1280" : @"1920"),
+                        [@(width) stringValue]),
                     NFCodecLimit(@"Height",
-                        NFLimitedDecoder() ? @"720" : @"1080"),
+                        [@(height) stringValue]),
                     NFCodecLimit(@"VideoBitDepth", @"8"),
                     NFCodecLimit(@"VideoFramerate", @"30"),
                     @{ @"Condition": @"EqualsAny",
@@ -2245,12 +2347,12 @@ forRowAtIndexPath:(NSIndexPath *)indexPath {
         @"DeviceProfile": effectiveProfile,
         @"UserId": NFUser,
 
-        @"EnableDirectPlay": @NO,
+        @"EnableDirectPlay": tryDirect ? @YES : @NO,
         @"EnableDirectStream": @NO,
         @"EnableTranscoding": @YES,
         @"AllowVideoStreamCopy": @NO,
         @"AllowAudioStreamCopy": @NO,
-        @"MaxStreamingBitrate": @(NFStreamingBitrate()),
+        @"MaxStreamingBitrate": @(bitrate),
         @"MaxAudioChannels": @2
     } mutableCopy];
 
@@ -2277,7 +2379,12 @@ forRowAtIndexPath:(NSIndexPath *)indexPath {
 
     NFRequest(path, @"POST", body,
               ^(id result, NSError *error) {
-
+        if (![NFServer isEqual:server] || ![NFUser isEqual:user]) return;
+        if (error && tryDirect) {
+            [self playItem:item audio:audio subtitle:subtitle sourceId:sourceId
+                forceTranscode:YES];
+            return;
+        }
         if (error) {
             NFAlert(self, NFL(@"Errore riproduzione"),
                 error.localizedDescription);
@@ -2285,18 +2392,31 @@ forRowAtIndexPath:(NSIndexPath *)indexPath {
         }
 
         NSArray *sources = result[@"MediaSources"];
-        if (![sources isKindOfClass:[NSArray class]] ||
-            !sources.count) {
+        if (![sources isKindOfClass:[NSArray class]] || !sources.count) {
+            if (tryDirect) {
+                [self playItem:item audio:audio subtitle:subtitle sourceId:sourceId
+                    forceTranscode:YES];
+                return;
+            }
             NFAlert(self, NFL(@"Nessuna sorgente"),
                 NFL(@"Jellyfin non ha restituito sorgenti multimediali."));
             return;
         }
 
         NSDictionary *source = sources[0];
-        NSString *stream = source[@"TranscodingUrl"];
+        BOOL direct = tryDirect &&
+            [source[@"Id"] isKindOfClass:[NSString class]] &&
+            NFCanDirectPlay(source, audio, bitrate, width, height);
+        NSString *stream = direct
+            ? [NSString stringWithFormat:@"/Videos/%@/stream.mp4", itemId]
+            : source[@"TranscodingUrl"];
 
-        if (![stream isKindOfClass:[NSString class]] ||
-            !stream.length) {
+        if (![stream isKindOfClass:[NSString class]] || !stream.length) {
+            if (tryDirect) {
+                [self playItem:item audio:audio subtitle:subtitle sourceId:sourceId
+                    forceTranscode:YES];
+                return;
+            }
             NFAlert(self, NFL(@"Transcodifica non disponibile"),
                 NFL(@"Jellyfin non ha restituito uno stream "
                  "compatibile. Verifica i permessi di transcodifica "
@@ -2328,6 +2448,18 @@ forRowAtIndexPath:(NSIndexPath *)indexPath {
             }
         }
 
+        if (direct) {
+            components.queryItems = @[
+                [NSURLQueryItem queryItemWithName:@"Static" value:@"true"],
+                [NSURLQueryItem queryItemWithName:@"MediaSourceId" value:source[@"Id"]],
+                [NSURLQueryItem queryItemWithName:@"DeviceId" value:NFDevice()]
+            ];
+            if ([result[@"PlaySessionId"] isKindOfClass:[NSString class]]) {
+                components.queryItems = [components.queryItems arrayByAddingObject:
+                    [NSURLQueryItem queryItemWithName:@"PlaySessionId" value:result[@"PlaySessionId"]]];
+            }
+        }
+
         if (!hasKey) {
             NSMutableArray *queries =
                 [components.queryItems mutableCopy] ?:
@@ -2345,7 +2477,30 @@ forRowAtIndexPath:(NSIndexPath *)indexPath {
          * e incide il sottotitolo predefinito (es. da "Continua a
          * guardare"): lo togliamo direttamente dall'URL HLS.
          */
-        if (subtitle.integerValue == -1) {
+        if (!direct && NFResolutionPreference() && ![item[@"Type"] isEqual:@"Audio"]) {
+            // Preserve any stricter limits the server already selected.
+            NSMutableArray *queries = [NSMutableArray array];
+            NSInteger outputWidth = width, outputHeight = height;
+            for (NSURLQueryItem *q in components.queryItems) {
+                NSString *name = q.name.lowercaseString;
+                if ([name isEqual:@"maxwidth"]) {
+                    if (q.value.integerValue > 0)
+                        outputWidth = MIN(outputWidth, q.value.integerValue);
+                } else if ([name isEqual:@"maxheight"]) {
+                    if (q.value.integerValue > 0)
+                        outputHeight = MIN(outputHeight, q.value.integerValue);
+                } else {
+                    [queries addObject:q];
+                }
+            }
+            [queries addObject:[NSURLQueryItem queryItemWithName:@"MaxWidth"
+                value:[@(outputWidth) stringValue]]];
+            [queries addObject:[NSURLQueryItem queryItemWithName:@"MaxHeight"
+                value:[@(outputHeight) stringValue]]];
+            components.queryItems = queries;
+        }
+
+        if (!direct && subtitle.integerValue == -1) {
             NSMutableArray *queries = [NSMutableArray array];
 
             for (NSURLQueryItem *q in components.queryItems) {
@@ -2368,7 +2523,8 @@ forRowAtIndexPath:(NSIndexPath *)indexPath {
 
             [[NFTrackedPlayerController alloc] init];
 
-        playerVC.playMethod = @"Transcode";
+        playerVC.playMethod = direct ? @"DirectPlay" : @"Transcode";
+        playerVC.requestedBitrate = bitrate;
 
         // Il seek avverrà su AVPlayer, non sull'URL HLS.
         NSDictionary *userData =
@@ -2391,6 +2547,21 @@ forRowAtIndexPath:(NSIndexPath *)indexPath {
 
         playerVC.player =
             [AVPlayer playerWithURL:components.URL];
+
+        if (direct) {
+            __weak NFLibraryController *owner = self;
+            playerVC.directFallback = ^(long long ticks) {
+                if (![NFServer isEqual:server] || ![NFUser isEqual:user]) return;
+                NSMutableDictionary *retry = [item mutableCopy];
+                NSMutableDictionary *resume = [NSMutableDictionary dictionary];
+                if ([item[@"UserData"] isKindOfClass:[NSDictionary class]])
+                    [resume addEntriesFromDictionary:item[@"UserData"]];
+                resume[@"PlaybackPositionTicks"] = @(ticks);
+                retry[@"UserData"] = resume;
+                [owner playItem:retry audio:audio subtitle:subtitle sourceId:sourceId
+                    forceTranscode:YES];
+            };
+        }
 
         UIViewController *presenter =
             self.navigationController.topViewController ?: self;
@@ -2608,6 +2779,22 @@ static void *NFResumeContext = &NFResumeContext;
 
     if (self.didStart) return;
     self.didStart = YES;
+    if ([[NSUserDefaults standardUserDefaults] boolForKey:@"EightFin.PlaybackStats"]) {
+        UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(12, 48, 270, 64)];
+        label.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.72];
+        label.textColor = [UIColor whiteColor];
+        label.numberOfLines = 3;
+        label.font = [UIFont systemFontOfSize:13];
+        label.textAlignment = NSTextAlignmentCenter;
+        label.userInteractionEnabled = NO;
+        self.statsLabel = label;
+        [self.contentOverlayView addSubview:label];
+    }
+    if (self.statsLabel || self.directFallback) {
+        self.statsTimer = [NSTimer scheduledTimerWithTimeInterval:1.0 target:self
+            selector:@selector(refreshPlaybackStats:) userInfo:nil repeats:YES];
+        [self refreshPlaybackStats:self.statsTimer];
+    }
 
     [self report:@"/Sessions/Playing"];
 
@@ -2638,6 +2825,34 @@ static void *NFResumeContext = &NFResumeContext;
  * In background iOS mette in pausa il video: aggiorniamo subito
  * posizione e stato, nel caso l'app venga poi terminata.
  */
+- (void)refreshPlaybackStats:(NSTimer *)timer {
+    AVPlayerItem *item = self.player.currentItem;
+    if (self.directFallback && item.status == AVPlayerItemStatusFailed && !self.didStop) {
+        void (^fallback)(long long) = self.directFallback;
+        self.directFallback = nil;
+        long long ticks = [[self positionTicks] longLongValue];
+        [self dismissViewControllerAnimated:YES completion:^{ fallback(ticks); }];
+        return;
+    }
+    if (!self.statsLabel) return;
+    CGSize size = item.presentationSize;
+    NSString *resolution = size.width > 0 && size.height > 0
+        ? [NSString stringWithFormat:@"%.0f × %.0f", size.width, size.height]
+        : NFL(@"Resolution pending");
+    AVPlayerItemAccessLogEvent *event = item.accessLog.events.lastObject;
+    NSString *rate = event.indicatedBitrate > 0
+        ? [NSString stringWithFormat:@"%.2f Mbps %@", event.indicatedBitrate / 1000000.0,
+            NFL(@"stream bitrate")]
+        : NFL(@"Stream bitrate unavailable");
+    NSString *method = self.localFileURL ? NFL(@"Local file") :
+        ([self.playMethod isEqual:@"DirectPlay"] ? NFL(@"Direct Play") : NFL(@"Transcode"));
+    NSString *limit = self.requestedBitrate > 0
+        ? [NSString stringWithFormat:@" · %.1f Mbps %@", self.requestedBitrate / 1000000.0, NFL(@"cap")]
+        : @"";
+    self.statsLabel.text = [NSString stringWithFormat:@"%@%@\n%@\n%@",
+        method, limit, resolution, rate];
+}
+
 - (void)nfDidEnterBackground:(NSNotification *)note {
     if (!self.didStart || self.didStop) return;
     [self report:@"/Sessions/Playing/Progress"];
@@ -2704,6 +2919,8 @@ static void *NFResumeContext = &NFResumeContext;
 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
+    [self.statsTimer invalidate];
+    self.statsTimer = nil;
 
     [self stopResumeObservation];
     [self stopPlaybackEndObservation];
@@ -4800,7 +5017,7 @@ NFEnqueueOriginalDownloadForItem(
 
 - (NSInteger)tableView:(UITableView *)table
  numberOfRowsInSection:(NSInteger)section {
-    return 10;
+    return 12;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)table
@@ -4815,7 +5032,10 @@ NFEnqueueOriginalDownloadForItem(
         NFL(@"Aggiungi server"),
         NFL(@"Scansiona librerie"),
         NFL(@"Qualità streaming"),
-        NFL(@"Disconnetti")
+        NFL(@"Disconnetti"),
+        NFL(@"Resolution limit"),
+        [[NSUserDefaults standardUserDefaults] boolForKey:@"EightFin.PlaybackStats"]
+            ? NFL(@"Playback stats: On") : NFL(@"Playback stats: Off")
     ];
 
     UITableViewCell *cell = [[UITableViewCell alloc]
@@ -4957,14 +5177,15 @@ NFEnqueueOriginalDownloadForItem(
 
         if (selection == 5) {
             NSArray *rates = @[
-                @800000, @1500000, @2500000, @4000000
+                @(-2), @(-1), @800000, @1000000, @1500000, @2000000,
+                @2500000, @4000000, @6000000, @8000000
             ];
 
             NSArray *names = @[
-                @"0,8 Mbps",
-                NFL(@"1,5 Mbps"),
-                NFL(@"2,5 Mbps"),
-                @"4 Mbps"
+                NFL(@"Automatic (Wi-Fi 4 / cellular 1.5 Mbps)"),
+                NFL(@"Original if compatible (up to 8 Mbps)"),
+                @"0.8 Mbps", @"1 Mbps", @"1.5 Mbps", @"2 Mbps",
+                @"2.5 Mbps", @"4 Mbps", @"6 Mbps", @"8 Mbps"
             ];
 
             NSMutableArray *choices =
@@ -4983,7 +5204,7 @@ NFEnqueueOriginalDownloadForItem(
 
             picker.title = NFL(@"Qualità streaming");
             picker.entries = choices;
-            picker.current = @(NFStreamingBitrate());
+            picker.current = @(NFQualityMode());
 
             picker.picked = ^(NSNumber *selected) {
                 [[NSUserDefaults standardUserDefaults]
@@ -4993,6 +5214,36 @@ NFEnqueueOriginalDownloadForItem(
 
             [host.navigationController
                 pushViewController:picker animated:YES];
+            return;
+        }
+
+        if (selection == 7) {
+            NFChoiceController *picker = [[NFChoiceController alloc]
+                initWithStyle:UITableViewStyleGrouped];
+            picker.title = NFL(@"Resolution limit");
+            NSMutableArray *choices = [NSMutableArray arrayWithArray:@[
+                @{@"title": NFL(@"Automatic (device limit)"), @"value": @0},
+                @{@"title": @"480p", @"value": @480},
+                @{@"title": @"720p", @"value": @720}
+            ]];
+            if (!NFLimitedDecoder())
+                [choices addObject:@{@"title": @"1080p", @"value": @1080}];
+            picker.entries = choices;
+            picker.current = @(NFResolutionPreference());
+            picker.picked = ^(NSNumber *selected) {
+                [[NSUserDefaults standardUserDefaults] setInteger:selected.integerValue
+                    forKey:@"EightFin.ResolutionLimit"];
+            };
+            [host.navigationController pushViewController:picker animated:YES];
+            return;
+        }
+
+        if (selection == 8) {
+            NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+            BOOL enabled = ![defaults boolForKey:@"EightFin.PlaybackStats"];
+            [defaults setBool:enabled forKey:@"EightFin.PlaybackStats"];
+            NFAlert(host, NFL(@"Playback statistics"), enabled
+                ? NFL(@"Enabled for the next video.") : NFL(@"Disabled for the next video."));
             return;
         }
 
