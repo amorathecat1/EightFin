@@ -10,13 +10,13 @@ The build checks both the bundle and executable for an iOS 8.0 minimum. Device c
 
 ## Changes from NineFin
 
-EightFin uses the iOS 9.3 SDK with an 8.0 deployment target, enables compiler checks for unguarded API use, and separates its bundle ID, Keychain, settings and background downloads from NineFin. Sign in again on first launch. Existing NineFin downloads stay with NineFin.
+EightFin uses the iOS 12.4 SDK with an 8.0 deployment target, enables compiler checks for unguarded API use, and separates its bundle ID, Keychain, settings and background downloads from NineFin. Sign in again on first launch. Existing NineFin downloads stay with NineFin.
 
 The original native HLS player, Jellyfin browsing, resume sync, subtitles and offline downloads are retained. Test sign-in, browsing, playback, seeking, resume after relaunch and an offline download on each OS before relying on the port.
 
 ## Building
 
-The workflow installs Theos and the cross-compiler on a GitHub-hosted Linux runner. With Theos and the 9.3 SDK already installed, run `make FINALPACKAGE=1 package` and `python3 ci/verify.py packages/*.ipa`.
+The workflow installs Theos and the cross-compiler on a GitHub-hosted Linux runner. With Theos and the 12.4 SDK already installed, run `make FINALPACKAGE=1 package` and `python3 ci/verify.py packages/*.ipa`.
 
 Use HTTPS where supported. Legacy iOS may reject modern certificates. Plain HTTP exposes credentials and media traffic to network observers. Keep server details and logs containing tokens out of public issues.
 

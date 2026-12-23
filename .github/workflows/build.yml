@@ -12,40 +12,40 @@ jobs:
     env:
       THEOS: ${{ github.workspace }}/.theos-sdk
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: theos/theos
           ref: 39ace9bc5026de5a065fb0f493e22af3ca43a2bf
           path: .theos-sdk
           submodules: recursive
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: theos/sdks
           ref: 0222fd5413cf4b9af096f37b4621afa2688572f7
           path: ios-sdks
-          sparse-checkout: iPhoneOS9.3.sdk
+          sparse-checkout: iPhoneOS12.4.sdk
           persist-credentials: false
       - name: Install Linux cross-compiler and SDK
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y fakeroot rsync libxml2 libtinfo6 zip
           mkdir -p "$THEOS"/{sdks,toolchain}
-          mv ios-sdks/iPhoneOS9.3.sdk "$THEOS/sdks/"
+          mv ios-sdks/iPhoneOS12.4.sdk "$THEOS/sdks/"
           curl -fLsS --retry 3 https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-x86_64.tar.xz -o "$RUNNER_TEMP/compiler.tar.xz"
           tar -xJf "$RUNNER_TEMP/compiler.tar.xz" -C "$THEOS/toolchain"
       - name: Check legacy SDK and compiler
         run: |
-          test -f "$THEOS/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/AVKit.framework/AVKit.tbd"
+          test -f "$THEOS/sdks/iPhoneOS12.4.sdk/System/Library/Frameworks/AVKit.framework/AVKit.tbd"
           "$THEOS/toolchain/linux/iphone/bin/clang" --version
       - name: Compile and verify ARMv7 package
         run: |
           make -j2 FINALPACKAGE=1 package
           python3 ci/verify.py packages/*.ipa
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: EightFin-armv7
           path: packages/*.ipa

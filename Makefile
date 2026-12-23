@@ -1,4 +1,4 @@
-TARGET = iphone:clang:9.3:8.0
+TARGET = iphone:clang:12.4:8.0
 ARCHS = armv7
 PACKAGE_FORMAT = ipa
 TARGET_CODESIGN_FLAGS = -S$(THEOS_PROJECT_DIR)/EightFin.entitlements
