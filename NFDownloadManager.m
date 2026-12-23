@@ -126,7 +126,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
  * EightFin viene risvegliata per eventi background.
  */
 @property (copy, nonatomic, nullable)
-    void (^backgroundEventsCompletionHandler)();
+    void (^backgroundEventsCompletionHandler)(void);
 
 /*
  * Protegge dal raro caso in cui NSURLSession abbia già
@@ -348,7 +348,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
 
 - (void)handleBackgroundEventsForSessionIdentifier:
     (NSString *)identifier
-    completionHandler:(void (^)())completionHandler {
+    completionHandler:(void (^)(void))completionHandler {
 
     if (!completionHandler)
         return;
@@ -372,7 +372,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
     }
 
 
-    void (^handlerToCall)() =
+    void (^handlerToCall)(void) =
         nil;
 
 
@@ -2817,7 +2817,7 @@ static const unsigned long long NFMinimumFreeBytes =
 
     (void)session;
 
-    void (^completion)() = nil;
+    void (^completion)(void) = nil;
     BOOL advanceQueue = NO;
 
     @synchronized (self) {

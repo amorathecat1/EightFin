@@ -1508,7 +1508,7 @@ static void NFAlert(UIViewController *vc,
     [vc presentViewController:a animated:YES completion:nil];
 }
 
-typedef void (^NFBackgroundSessionCompletion)();
+typedef void (^NFBackgroundSessionCompletion)(void);
 
 @interface NFAppDelegate : UIResponder <UIApplicationDelegate>
 @property (strong, nonatomic) UIWindow *window;

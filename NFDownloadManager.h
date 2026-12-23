@@ -113,7 +113,7 @@ typedef NSMutableURLRequest * _Nullable
  */
 - (void)handleBackgroundEventsForSessionIdentifier:
     (NSString *)identifier
-    completionHandler:(void (^)())completionHandler;
+    completionHandler:(void (^)(void))completionHandler;
 
 @end
 
