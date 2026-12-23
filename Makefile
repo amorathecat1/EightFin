@@ -1,13 +1,13 @@
-TARGET = iphone:clang:9.2:9.0
+TARGET = iphone:clang:9.3:8.0
 ARCHS = armv7
 PACKAGE_FORMAT = ipa
-TARGET_CODESIGN_FLAGS = -S$(THEOS_PROJECT_DIR)/NineFin.entitlements
+TARGET_CODESIGN_FLAGS = -S$(THEOS_PROJECT_DIR)/EightFin.entitlements
 
 include $(THEOS)/makefiles/common.mk
 
-APPLICATION_NAME = NineFin
-NineFin_FILES = main.m NFDownloadManager.m NFDownloadsController.m
-NineFin_FRAMEWORKS = UIKit Foundation AVKit AVFoundation Security SystemConfiguration
-NineFin_CFLAGS = -fobjc-arc
+APPLICATION_NAME = EightFin
+EightFin_FILES = main.m NFDownloadManager.m NFDownloadsController.m
+EightFin_FRAMEWORKS = UIKit Foundation AVKit AVFoundation Security SystemConfiguration
+EightFin_CFLAGS = -fobjc-arc -Werror=unguarded-availability
 
 include $(THEOS_MAKE_PATH)/application.mk

@@ -1,4 +1,4 @@
-/* NineFin: English. Keys are the original Italian UI text. */
+/* EightFin: English. Keys are the original Italian UI text. */
 
 "%@: %lu episodi disponibili offline." = "%@: %lu episodes available offline.";
 "%@: %lu/%lu episodi scaricati, %lu non completati." = "%@: %lu/%lu episodes downloaded, %lu not completed.";
@@ -17,7 +17,7 @@
 "Ancora offline" = "Still offline";
 "Annulla" = "Cancel";
 "Annulla download" = "Cancel download";
-"Apri NineFin" = "Open NineFin";
+"Apri EightFin" = "Open EightFin";
 "Attendi il caricamento dei dettagli." = "Wait for the details to load.";
 "Automatica" = "Automatic";
 "Avvia scansione" = "Start scan";

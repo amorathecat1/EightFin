@@ -5,7 +5,7 @@
 #import <AVKit/AVKit.h>
 
 static NSString *NFOfflineMetaKey(NSString *filename) {
-    return [@"NineFin.DownloadMeta."
+    return [@"EightFin.DownloadMeta."
         stringByAppendingString:filename ?: @""];
 }
 
@@ -17,7 +17,7 @@ static NSURL *NFOfflineArtworkURL(NSString *filename) {
 
     NSURL *dir =
         [documents URLByAppendingPathComponent:
-            @"NineFinDownloadArtwork"
+            @"EightFinDownloadArtwork"
             isDirectory:YES];
 
     NSString *base =
@@ -112,7 +112,7 @@ static void NFRecordOfflinePosition(NSString *filename,
         return;
 
     NSString *prefix =
-        @"NineFin.OfflineResume.";
+        @"EightFin.OfflineResume.";
 
     if ([self.resumeKey hasPrefix:prefix]) {
         NFRecordOfflinePosition(
@@ -141,7 +141,7 @@ static void NFRecordOfflinePosition(NSString *filename,
         [NSUserDefaults standardUserDefaults];
 
     [defaults setDouble:seconds
-        forKey:[@"NineFin.OfflineResume."
+        forKey:[@"EightFin.OfflineResume."
             stringByAppendingString:filename]];
 
     {
@@ -216,7 +216,7 @@ static void NFRecordOfflinePosition(NSString *filename,
         saved = 0.0;
 
     NSLog(
-        @"NineFin offline resume: %.1f s",
+        @"EightFin offline resume: %.1f s",
         saved);
 
     CMTime target =
@@ -243,7 +243,7 @@ static void NFRecordOfflinePosition(NSString *filename,
                     return;
 
                 NSLog(
-                    @"NineFin offline seek: %@",
+                    @"EightFin offline seek: %@",
                     finished
                         ? @"OK"
                         : @"interrotto");
@@ -360,7 +360,7 @@ static void NFRecordOfflinePosition(NSString *filename,
     } else if (item.status ==
         AVPlayerItemStatusFailed) {
 
-        NSLog(@"NineFin offline player failed: %@",
+        NSLog(@"EightFin offline player failed: %@",
             item.error);
     }
 }
@@ -385,7 +385,7 @@ static void NFRecordOfflinePosition(NSString *filename,
             self.resumeKey];
 
         NSString *prefix =
-            @"NineFin.OfflineResume.";
+            @"EightFin.OfflineResume.";
 
         if ([self.resumeKey hasPrefix:prefix]) {
 
@@ -432,7 +432,7 @@ static void NFRecordOfflinePosition(NSString *filename,
     }
 
     NSLog(
-        @"NineFin offline playback finished: pending sync");
+        @"EightFin offline playback finished: pending sync");
 }
 
 
@@ -496,7 +496,7 @@ static const NSUInteger NFMaxQueueCards = 5;
         [AVPlayer playerWithURL:url];
 
     vc.resumeKey =
-        [@"NineFin.OfflineResume."
+        [@"EightFin.OfflineResume."
             stringByAppendingString:
                 url.lastPathComponent];
 
@@ -1364,7 +1364,7 @@ static const NSUInteger NFMaxQueueCards = 5;
 - (double)positionForURL:(NSURL *)url {
     return [[NSUserDefaults standardUserDefaults]
         doubleForKey:
-            [@"NineFin.OfflineResume."
+            [@"EightFin.OfflineResume."
                 stringByAppendingString:
                     url.lastPathComponent]];
 }
@@ -1409,7 +1409,7 @@ static const NSUInteger NFMaxQueueCards = 5;
     if ([fm fileExistsAtPath:url.path] &&
         ![fm removeItemAtURL:url error:&error]) {
 
-        NSLog(@"NineFin delete failed: %@", error);
+        NSLog(@"EightFin delete failed: %@", error);
         return;
     }
 
@@ -1437,7 +1437,7 @@ static const NSUInteger NFMaxQueueCards = 5;
     }
 
     [defaults removeObjectForKey:
-        [@"NineFin.OfflineResume."
+        [@"EightFin.OfflineResume."
             stringByAppendingString:filename]];
 
     [defaults synchronize];
@@ -1788,7 +1788,7 @@ static const NSUInteger NFMaxQueueCards = 5;
     double position =
         [[NSUserDefaults standardUserDefaults]
             doubleForKey:
-                [@"NineFin.OfflineResume."
+                [@"EightFin.OfflineResume."
                     stringByAppendingString:
                         filename]];
 
@@ -1954,7 +1954,7 @@ static const NSUInteger NFMaxQueueCards = 5;
             fileExistsAtPath:url.path])
         return;
 
-    NSLog(@"NineFin local-only playback: %@", url.path);
+    NSLog(@"EightFin local-only playback: %@", url.path);
 
     UIViewController *vc =
         [NFDownloadsController offlinePlayerForFileURL:url];

@@ -47,7 +47,7 @@ static NSUInteger NFImageCost(UIImage *image) {
  * singolo item: -1 = disattivati (default), nil = decide Jellyfin.
  * Una traccia specifica non si ricorda: gli indici cambiano tra file.
  */
-static NSString * const NFSubtitleModeKey = @"NineFin.SubtitleMode";
+static NSString * const NFSubtitleModeKey = @"EightFin.SubtitleMode";
 
 static NSNumber *NFDefaultSubtitleChoice(void) {
     NSInteger mode = [[NSUserDefaults standardUserDefaults]
@@ -86,7 +86,7 @@ static BOOL NFLimitedDecoder(void) {
 
 static NSInteger NFStreamingBitrate(void) {
     NSInteger b = [[NSUserDefaults standardUserDefaults]
-        integerForKey:@"NineFin.StreamingBitrate"];
+        integerForKey:@"EightFin.StreamingBitrate"];
 
     return (b == 800000 || b == 1500000 ||
             b == 2500000 || b == 4000000)
@@ -98,7 +98,7 @@ static BOOL NFHomeRailEnabled(NSInteger kind) {
     if (kind < 0 || kind > 3) return NO;
 
     NSString *key = [NSString stringWithFormat:
-        @"NineFin.Home.%ld", (long)kind];
+        @"EightFin.Home.%ld", (long)kind];
 
     id value = [[NSUserDefaults standardUserDefaults]
         objectForKey:key];
@@ -172,10 +172,10 @@ static BOOL NFNetworkRouteAvailable(void) {
 
 static NSString *NFDevice(void) {
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
-    NSString *v = [d stringForKey:@"NineFinDeviceId"];
+    NSString *v = [d stringForKey:@"EightFinDeviceId"];
     if (!v.length) {
         v = [[NSUUID UUID] UUIDString];
-        [d setObject:v forKey:@"NineFinDeviceId"];
+        [d setObject:v forKey:@"EightFinDeviceId"];
         [d synchronize];
     }
     return v;
@@ -195,7 +195,7 @@ static NSString *NFCleanServer(NSString *value) {
 
 static NSArray *NFServerList(void) {
     id stored = [[NSUserDefaults standardUserDefaults]
-        objectForKey:@"NineFin.Servers"];
+        objectForKey:@"EightFin.Servers"];
 
     if (![stored isKindOfClass:[NSArray class]])
         return @[];
@@ -225,11 +225,11 @@ static void NFRememberServer(NSString *value) {
 
     if (![servers containsObject:server]) {
         [servers addObject:server];
-        [d setObject:servers forKey:@"NineFin.Servers"];
+        [d setObject:servers forKey:@"EightFin.Servers"];
     }
 
-    if (![d stringForKey:@"NineFin.DefaultServer"])
-        [d setObject:server forKey:@"NineFin.DefaultServer"];
+    if (![d stringForKey:@"EightFin.DefaultServer"])
+        [d setObject:server forKey:@"EightFin.DefaultServer"];
 
     [d synchronize];
 }
@@ -239,7 +239,7 @@ static NSDictionary *NFKeychainQueryForAccount(NSString *account) {
         (__bridge id)kSecClass:
             (__bridge id)kSecClassGenericPassword,
         (__bridge id)kSecAttrService:
-            @"dev.luke.ninefin.session",
+            @"org.eightfin.client.session",
         (__bridge id)kSecAttrAccount: account ?: @""
     };
 }
@@ -304,7 +304,7 @@ static void NFStoreLoginCredentials(NSString *server,
         SecItemAdd((__bridge CFDictionaryRef)q, NULL);
 
     NFCredentialsSaveStatus = status;
-    NSLog(@"NineFin credentials Keychain status: %d",
+    NSLog(@"EightFin credentials Keychain status: %d",
           (int)status);
 }
 
@@ -344,7 +344,7 @@ static void NFSave(void) {
         SecItemAdd((__bridge CFDictionaryRef)query, NULL);
 
     NFSessionSaveStatus = status;
-    NSLog(@"NineFin session Keychain status: %d", (int)status);
+    NSLog(@"EightFin session Keychain status: %d", (int)status);
 }
 
 static void NFActivateServer(NSString *value) {
@@ -362,7 +362,7 @@ static void NFActivateServer(NSString *value) {
 
     if (NFServer.length) {
         [[NSUserDefaults standardUserDefaults]
-            setObject:NFServer forKey:@"NineFin.Server"];
+            setObject:NFServer forKey:@"EightFin.Server"];
     }
 }
 
@@ -370,7 +370,7 @@ static void NFRestore(void) {
     NSUserDefaults *defaults =
         [NSUserDefaults standardUserDefaults];
 
-    // Migrazione dalla sessione unica di NineFin 0.3.
+    // Migrazione dalla sessione unica di EightFin 0.3.
     if (!NFServerList().count) {
         NSDictionary *old = NFReadSession(@"jellyfin");
 
@@ -394,7 +394,7 @@ static void NFRestore(void) {
     NSArray *servers = NFServerList();
 
     NSString *selected =
-        [defaults stringForKey:@"NineFin.DefaultServer"];
+        [defaults stringForKey:@"EightFin.DefaultServer"];
 
     if (![servers containsObject:selected])
         selected = servers.firstObject;
@@ -460,11 +460,11 @@ static NSString *NFAuthorizationValue(NSString *token) {
             objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
         UIDevice *device = [UIDevice currentDevice];
         NSString *name = [NSString stringWithFormat:@"%@ iOS %@",
-            device.model ?: @"iOS", device.systemVersion ?: @"9"];
+            device.model ?: @"iOS", device.systemVersion ?: @"unknown"];
         name = [name stringByReplacingOccurrencesOfString:@"\""
             withString:@""];
         prefix = [NSString stringWithFormat:
-            @"MediaBrowser Client=\"NineFin\", "
+            @"MediaBrowser Client=\"EightFin\", "
              "Device=\"%@\", DeviceId=\"%@\", Version=\"%@\"",
             name, NFDevice(), version.length ? version : @"0"];
     });
@@ -544,7 +544,7 @@ NFRequestForPersistedDownloadJob(
 
     /*
      * Cerchiamo il server esatto tra quelli
-     * configurati in NineFin.
+     * configurati in EightFin.
      */
     NSString *matchedServer = nil;
     NSString *matchedItemId = nil;
@@ -598,7 +598,7 @@ NFRequestForPersistedDownloadJob(
         !matchedItemId.length) {
 
         NSLog(
-            @"NineFin persistent job: server/item mismatch");
+            @"EightFin persistent job: server/item mismatch");
 
         return nil;
     }
@@ -617,7 +617,7 @@ NFRequestForPersistedDownloadJob(
         !token.length) {
 
         NSLog(
-            @"NineFin persistent job: "
+            @"EightFin persistent job: "
              "Keychain session unavailable");
 
         return nil;
@@ -625,7 +625,7 @@ NFRequestForPersistedDownloadJob(
 
     /*
      * Stesso formato MediaBrowser utilizzato
-     * dalle richieste normali di NineFin.
+     * dalle richieste normali di EightFin.
      */
     NSString *authorization = NFAuthorizationValue(token);
 
@@ -648,7 +648,7 @@ NFRequestForPersistedDownloadJob(
      * Non logghiamo mai Authorization o il token.
      */
     NSLog(
-        @"NineFin persistent job: "
+        @"EightFin persistent job: "
          "authenticated request ready");
 
     return request;
@@ -714,7 +714,7 @@ static void NFRequest(NSString *path, NSString *method,
                 @"%@ %@\nHTTP %ld\n%@",
                 method, endpoint, (long)status, details];
 
-            error = [NSError errorWithDomain:@"NineFin.HTTP"
+            error = [NSError errorWithDomain:@"EightFin.HTTP"
                 code:status
                 userInfo:@{
                     NSLocalizedDescriptionKey: message
@@ -744,7 +744,7 @@ NFPendingOfflineSyncEntries(void) {
         [NSMutableArray array];
 
     NSString *prefix =
-        @"NineFin.DownloadMeta.";
+        @"EightFin.DownloadMeta.";
 
     for (NSString *key in all) {
 
@@ -796,7 +796,7 @@ NFClearOfflinePending(NSString *key, id syncedUpdatedAt) {
     id current = old[@"offlineUpdatedAt"];
     if (current && syncedUpdatedAt &&
         ![current isEqual:syncedUpdatedAt]) {
-        NSLog(@"NineFin offline sync: newer local progress kept");
+        NSLog(@"EightFin offline sync: newer local progress kept");
         return;
     }
 
@@ -901,7 +901,7 @@ NFOfflineSyncOne(
             : [user isEqualToString:NFUser];
 
     /*
-     * Migrazione download creati prima che NineFin
+     * Migrazione download creati prima che EightFin
      * salvasse l'utente Jellyfin nei metadata.
      *
      * La adottiamo solo se il server coincide
@@ -924,7 +924,7 @@ NFOfflineSyncOne(
             synchronize];
 
         NSLog(
-            @"NineFin offline sync %@: "
+            @"EightFin offline sync %@: "
              @"legacy metadata adopted for user %@",
             itemId,
             NFUser);
@@ -937,7 +937,7 @@ NFOfflineSyncOne(
         !sameUser) {
 
         NSLog(
-            @"NineFin offline sync skipped: "
+            @"EightFin offline sync skipped: "
              @"identity mismatch for %@",
             itemId ?: @"<no item>");
 
@@ -978,7 +978,7 @@ NFOfflineSyncOne(
                 [NSDictionary class]]) {
 
             NSLog(
-                @"NineFin offline sync GET failed "
+                @"EightFin offline sync GET failed "
                  @"for %@: %@",
                 itemId,
                 error);
@@ -1017,7 +1017,7 @@ NFOfflineSyncOne(
 
 
         NSLog(
-            @"NineFin offline sync %@: "
+            @"EightFin offline sync %@: "
              @"local=%lld server=%lld "
              @"localPlayed=%d serverPlayed=%d",
             itemId,
@@ -1064,7 +1064,7 @@ NFOfflineSyncOne(
                 if (!playedError) {
 
                     NSLog(
-                        @"NineFin offline sync %@: "
+                        @"EightFin offline sync %@: "
                          @"marked played",
                         itemId);
 
@@ -1079,7 +1079,7 @@ NFOfflineSyncOne(
 
                 /*
                  * Stesso fallback legacy
-                 * già usato dal player NineFin.
+                 * già usato dal player EightFin.
                  */
                 if (playedError.code == 404) {
 
@@ -1101,7 +1101,7 @@ NFOfflineSyncOne(
                         if (!legacyError) {
 
                             NSLog(
-                                @"NineFin offline sync %@: "
+                                @"EightFin offline sync %@: "
                                  @"marked played legacy",
                                 itemId);
 
@@ -1113,7 +1113,7 @@ NFOfflineSyncOne(
                         } else {
 
                             NSLog(
-                                @"NineFin offline sync "
+                                @"EightFin offline sync "
                                  @"legacy MarkPlayed "
                                  @"failed for %@: %@",
                                 itemId,
@@ -1129,7 +1129,7 @@ NFOfflineSyncOne(
 
 
                 NSLog(
-                    @"NineFin offline sync "
+                    @"EightFin offline sync "
                      @"MarkPlayed failed for %@: %@",
                     itemId,
                     playedError);
@@ -1163,7 +1163,7 @@ NFOfflineSyncOne(
         if (serverTicks >= localTicks) {
 
             NSLog(
-                @"NineFin offline sync %@: "
+                @"EightFin offline sync %@: "
                  @"server already ahead",
                 itemId);
 
@@ -1200,7 +1200,7 @@ NFOfflineSyncOne(
             if (stopError) {
 
                 NSLog(
-                    @"NineFin offline sync "
+                    @"EightFin offline sync "
                      @"Stopped failed for %@: %@",
                     itemId,
                     stopError);
@@ -1213,7 +1213,7 @@ NFOfflineSyncOne(
 
 
             NSLog(
-                @"NineFin offline sync %@: "
+                @"EightFin offline sync %@: "
                  @"position uploaded",
                 itemId);
 
@@ -1264,7 +1264,7 @@ static void NFOfflineSyncNext(
         NFOfflineSyncRunning = NO;
 
         NSLog(
-            @"NineFin offline sync complete: "
+            @"EightFin offline sync complete: "
              @"%ld synced, %ld resolved, %ld pending",
             (long)synced,
             (long)resolved,
@@ -1340,7 +1340,7 @@ NFRunOfflineSyncQueue(
     if (NFOfflineSyncRunning) {
 
         NSLog(
-            @"NineFin offline sync: "
+            @"EightFin offline sync: "
              @"already running");
 
         if (completion) {
@@ -1358,7 +1358,7 @@ NFRunOfflineSyncQueue(
         !NFUser.length) {
 
         NSLog(
-            @"NineFin offline sync: "
+            @"EightFin offline sync: "
              @"no active authenticated session");
 
         /*
@@ -1382,7 +1382,7 @@ NFRunOfflineSyncQueue(
     if (!entries.count) {
 
         NSLog(
-            @"NineFin offline sync: "
+            @"EightFin offline sync: "
              @"nothing pending");
 
         if (completion) {
@@ -1396,7 +1396,7 @@ NFRunOfflineSyncQueue(
     NFOfflineSyncRunning = YES;
 
     NSLog(
-        @"NineFin offline sync starting: "
+        @"EightFin offline sync starting: "
          @"%lu pending",
         (unsigned long)entries.count);
 
@@ -1699,7 +1699,7 @@ typedef void (^NFBackgroundSessionCompletion)();
 - (void)viewDidLoad {
     [super viewDidLoad];
 
-    self.title = @"NineFin";
+    self.title = @"EightFin";
     self.navigationItem.rightBarButtonItem =
         [[UIBarButtonItem alloc]
             initWithTitle:@"Server"
@@ -2157,7 +2157,7 @@ forRowAtIndexPath:(NSIndexPath *)indexPath {
         subtitle = NFDefaultSubtitleChoice();
 
     NSDictionary *profile = @{
-        @"Name": @"NineFin iOS 9",
+        @"Name": @"EightFin iOS 8/9",
         @"DirectPlayProfiles": @[],
         @"TranscodingProfiles": @[
             @{
@@ -2461,7 +2461,7 @@ static void *NFResumeContext = &NFResumeContext;
             if (error) {
                 // localizedDescription contiene la risposta del
                 // server con il token già oscurato da NFRequest.
-                NSLog(@"NineFin playback report failed: %@ (%ld) %@",
+                NSLog(@"EightFin playback report failed: %@ (%ld) %@",
                     endpoint, (long)error.code,
                     error.localizedDescription);
 
@@ -2499,7 +2499,7 @@ static void *NFResumeContext = &NFResumeContext;
         ^(id result, NSError *error) {
 
         if (!error) {
-            NSLog(@"NineFin playback completed: %@ marked played",
+            NSLog(@"EightFin playback completed: %@ marked played",
                 itemId);
             return;
         }
@@ -2515,11 +2515,11 @@ static void *NFResumeContext = &NFResumeContext;
                 ^(id legacyResult, NSError *legacyError) {
                     if (legacyError) {
                         NSLog(
-                            @"NineFin MarkPlayed legacy failed: %@",
+                            @"EightFin MarkPlayed legacy failed: %@",
                             legacyError);
                     } else {
                         NSLog(
-                            @"NineFin playback completed "
+                            @"EightFin playback completed "
                             @"using legacy MarkPlayed");
                     }
                 });
@@ -2527,7 +2527,7 @@ static void *NFResumeContext = &NFResumeContext;
             return;
         }
 
-        NSLog(@"NineFin MarkPlayed failed: %@", error);
+        NSLog(@"EightFin MarkPlayed failed: %@", error);
     });
 }
 
@@ -2552,7 +2552,7 @@ static void *NFResumeContext = &NFResumeContext;
     if (notification.object != self.player.currentItem)
         return;
 
-    NSLog(@"NineFin: playback reached natural end");
+    NSLog(@"EightFin: playback reached natural end");
 
     /*
      * Impedisce a viewWillDisappear di inviare
@@ -2684,7 +2684,7 @@ static void *NFResumeContext = &NFResumeContext;
         seconds = MIN(seconds, duration - 5);
 
     CMTime target = CMTimeMakeWithSeconds(seconds, 600);
-    NSLog(@"NineFin resume: %.2f s", seconds);
+    NSLog(@"EightFin resume: %.2f s", seconds);
 
     __weak NFTrackedPlayerController *weakSelf = self;
 
@@ -2696,7 +2696,7 @@ static void *NFResumeContext = &NFResumeContext;
             NFTrackedPlayerController *vc = weakSelf;
             if (!vc) return;
             vc.resumeCompleted = YES;
-            NSLog(@"NineFin resume: %@",
+            NSLog(@"EightFin resume: %@",
                 finished ? @"OK" : @"seek interrotto");
         });
     }];
@@ -2793,7 +2793,7 @@ static void NFPoster(NSString *itemId, UIImageView *view) {
 static NSString *NFDownloadMetadataKey(
     NSString *filename) {
 
-    return [@"NineFin.DownloadMeta."
+    return [@"EightFin.DownloadMeta."
         stringByAppendingString:
             filename ?: @""];
 }
@@ -2809,7 +2809,7 @@ static NSURL *NFDownloadArtworkURL(
 
     NSURL *directory =
         [documents URLByAppendingPathComponent:
-            @"NineFinDownloadArtwork"
+            @"EightFinDownloadArtwork"
             isDirectory:YES];
 
     [[NSFileManager defaultManager]
@@ -2833,7 +2833,7 @@ static NSURL *NFDownloadArtworkURL(
 
 
 static NSString * const NFDownloadNotificationAskedKey =
-    @"NineFin.DownloadNotificationsAsked";
+    @"EightFin.DownloadNotificationsAsked";
 
 
 static void __attribute__((unused))
@@ -2871,7 +2871,7 @@ NFEnsureDownloadNotificationPermission(void) {
             settings];
 
     NSLog(
-        @"NineFin download notifications: "
+        @"EightFin download notifications: "
          @"permission requested");
 }
 
@@ -2999,12 +2999,12 @@ NFNotifyDownloadCompleted(NSString *title) {
 
 
         /*
-         * Se NineFin è visibile evitiamo una
+         * Se EightFin è visibile evitiamo una
          * notifica di sistema ridondante.
          */
         /*
          * Active o Inactive:
-         * NineFin è visibile oppure sta tornando
+         * EightFin è visibile oppure sta tornando
          * in foreground. In entrambi i casi
          * evitiamo notifiche di sistema fantasma.
          */
@@ -3027,7 +3027,7 @@ NFNotifyDownloadCompleted(NSString *title) {
             message;
 
         notification.alertAction =
-            NFL(@"Apri NineFin");
+            NFL(@"Apri EightFin");
 
         notification.hasAction =
             YES;
@@ -3036,13 +3036,13 @@ NFNotifyDownloadCompleted(NSString *title) {
             UILocalNotificationDefaultSoundName;
 
         notification.userInfo = @{
-            @"ninefin": @"download-complete"
+            @"eightfin": @"download-complete"
         };
 
         /*
          * Con una background NSURLSession che prosegue
          * immediatamente con il prossimo elemento della FIFO,
-         * NineFin può restare sveglia in background per tutto
+         * EightFin può restare sveglia in background per tutto
          * il batch.
          *
          * Affidiamo quindi la consegna a SpringBoard con una
@@ -3057,7 +3057,7 @@ NFNotifyDownloadCompleted(NSString *title) {
 
 
         NSLog(
-            @"NineFin download notification scheduled: %@",
+            @"EightFin download notification scheduled: %@",
             safeTitle);
     });
 }
@@ -3101,7 +3101,7 @@ static BOOL NFNotifySeasonBatchSummary(
     for (UILocalNotification *existing
          in [app scheduledLocalNotifications]) {
 
-        if ([existing.userInfo[@"ninefinSeasonBatchID"]
+        if ([existing.userInfo[@"eightfinSeasonBatchID"]
                 isEqualToString:batchID]) {
             return YES;
         }
@@ -3111,14 +3111,14 @@ static BOOL NFNotifySeasonBatchSummary(
         [[UILocalNotification alloc] init];
 
     notification.alertBody = message;
-    notification.alertAction = NFL(@"Apri NineFin");
+    notification.alertAction = NFL(@"Apri EightFin");
     notification.hasAction = YES;
     notification.soundName =
         UILocalNotificationDefaultSoundName;
 
     notification.userInfo = @{
-        @"ninefin": @"season-summary",
-        @"ninefinSeasonBatchID": batchID
+        @"eightfin": @"season-summary",
+        @"eightfinSeasonBatchID": batchID
     };
 
     notification.fireDate =
@@ -3127,7 +3127,7 @@ static BOOL NFNotifySeasonBatchSummary(
     [app scheduleLocalNotification:notification];
 
     NSLog(
-        @"NineFin season summary notification scheduled");
+        @"EightFin season summary notification scheduled");
 
     return YES;
 }
@@ -3548,7 +3548,7 @@ NFEnqueueOriginalDownloadForItem(
         NSError *error =
             [NSError
                 errorWithDomain:
-                    @"dev.luke.ninefin.download"
+                    @"org.eightfin.client.download"
                 code:4
                 userInfo:@{
                     NSLocalizedDescriptionKey:
@@ -3678,7 +3678,7 @@ NFEnqueueOriginalDownloadForItem(
 - (void)viewDidLoad {
     [super viewDidLoad];
 
-    self.title = @"NineFin";
+    self.title = @"EightFin";
 
     self.navigationItem.leftBarButtonItem =
         [[UIBarButtonItem alloc]
@@ -3846,7 +3846,7 @@ NFEnqueueOriginalDownloadForItem(
                     [UIApplication sharedApplication].delegate
                     showLogin];
             } else {
-                NSLog(@"NineFin Views: %@", error);
+                NSLog(@"EightFin Views: %@", error);
             }
             return;
         }
@@ -3932,7 +3932,7 @@ NFEnqueueOriginalDownloadForItem(
         }
 
         if (error) {
-            NSLog(@"NineFin Resume: %@", error);
+            NSLog(@"EightFin Resume: %@", error);
             return;
         }
 
@@ -3969,7 +3969,7 @@ NFEnqueueOriginalDownloadForItem(
              */
             if (played && position <= 0) {
                 NSLog(
-                    @"NineFin Resume: filtered zombie item %@",
+                    @"EightFin Resume: filtered zombie item %@",
                     item[@"Id"] ?: @"unknown");
                 continue;
             }
@@ -3998,7 +3998,7 @@ NFEnqueueOriginalDownloadForItem(
                             server:server user:user]) return;
 
         if (error) {
-            NSLog(@"NineFin Home rail %ld: %@",
+            NSLog(@"EightFin Home rail %ld: %@",
                 (long)kind, error);
             return;
         }
@@ -4225,7 +4225,7 @@ NFEnqueueOriginalDownloadForItem(
     NSDictionary *item = items[index];
     NSString *type = item[@"Type"] ?: @"";
 
-    // NineFin 0.5.1:
+    // EightFin 0.5.1:
     // Gli episodi selezionati dalla Home
     // devono partire immediatamente.
     if ([type isEqualToString:@"Episode"] ||
@@ -4361,7 +4361,7 @@ NFEnqueueOriginalDownloadForItem(
 
     NSArray *servers = NFServerList();
     NSString *selected = [[NSUserDefaults standardUserDefaults]
-        stringForKey:@"NineFin.DefaultServer"];
+        stringForKey:@"EightFin.DefaultServer"];
 
     if (path.section == 0) {
         cell.textLabel.text = NFServer ?: NFL(@"Nessuno");
@@ -4408,7 +4408,7 @@ NFEnqueueOriginalDownloadForItem(
     if (path.section == 2 && path.row < servers.count) {
         [[NSUserDefaults standardUserDefaults]
             setObject:servers[path.row]
-            forKey:@"NineFin.DefaultServer"];
+            forKey:@"EightFin.DefaultServer"];
 
         [self.tableView reloadData];
         return;
@@ -4544,7 +4544,7 @@ NFEnqueueOriginalDownloadForItem(
 
 - (void)sectionChanged:(UISwitch *)toggle {
     NSString *key = [NSString stringWithFormat:
-        @"NineFin.Home.%ld", (long)toggle.tag];
+        @"EightFin.Home.%ld", (long)toggle.tag];
 
     NSUserDefaults *defaults =
         [NSUserDefaults standardUserDefaults];
@@ -4773,7 +4773,7 @@ NFEnqueueOriginalDownloadForItem(
 
     UILabel *logo = [[UILabel alloc]
         initWithFrame:CGRectMake(20, 32, panelWidth - 30, 44)];
-    logo.text = @"☰   NineFin";
+    logo.text = @"☰   EightFin";
     logo.font = [UIFont boldSystemFontOfSize:25];
     logo.textColor = NFAccent();
     [panel addSubview:logo];
@@ -4988,7 +4988,7 @@ NFEnqueueOriginalDownloadForItem(
             picker.picked = ^(NSNumber *selected) {
                 [[NSUserDefaults standardUserDefaults]
                     setInteger:selected.integerValue
-                    forKey:@"NineFin.StreamingBitrate"];
+                    forKey:@"EightFin.StreamingBitrate"];
             };
 
             [host.navigationController
@@ -5014,7 +5014,7 @@ NFEnqueueOriginalDownloadForItem(
 
 
 
-#pragma mark - Schede dettagliate NineFin
+#pragma mark - Schede dettagliate EightFin
 
 @implementation NFDetailsController
 
@@ -5052,7 +5052,7 @@ NFEnqueueOriginalDownloadForItem(
             return;
 
         if (error) {
-            NSLog(@"NineFin tracks: %@", error);
+            NSLog(@"EightFin tracks: %@", error);
             [vc nfLoadTracksFromItem:itemId server:server user:user];
             return;
         }
@@ -5085,11 +5085,11 @@ NFEnqueueOriginalDownloadForItem(
             return;
 
         if (error || ![result isKindOfClass:[NSDictionary class]]) {
-            NSLog(@"NineFin tracks fallback: %@", error);
+            NSLog(@"EightFin tracks fallback: %@", error);
             return;
         }
 
-        NSLog(@"NineFin tracks: loaded from item fallback");
+        NSLog(@"EightFin tracks: loaded from item fallback");
         [vc nfApplySources:result[@"MediaSources"]];
     });
 }
@@ -5357,7 +5357,7 @@ NFEnqueueOriginalDownloadForItem(
             return;
 
         if (error || ![result isKindOfClass:[NSDictionary class]]) {
-            NSLog(@"NineFin metadata: %@", error);
+            NSLog(@"EightFin metadata: %@", error);
             return;
         }
 
@@ -5414,7 +5414,7 @@ NFEnqueueOriginalDownloadForItem(
  * Namespace locale per evitare collisioni fra due server Jellyfin.
  *
  * Non è un identificatore inviato al server: serve esclusivamente
- * come nome interno del download nel sandbox NineFin.
+ * come nome interno del download nel sandbox EightFin.
  */
 - (NSString *)nfDownloadStorageKey {
     NSString *itemId = self.item[@"Id"];
@@ -6147,7 +6147,7 @@ NFEnqueueOriginalDownloadForItem(
                  * Il vecchio popup di successo è stato
                  * sostituito da:
                  *
-                 * - toast NineFin in foreground
+                 * - toast EightFin in foreground
                  * - notifica locale iOS in background
                  */
             });
@@ -6250,7 +6250,7 @@ NFEnqueueOriginalDownloadForItem(
             if ([[NSFileManager defaultManager]
                     fileExistsAtPath:localURL.path]) {
 
-                NSLog(@"NineFin offline playback: %@",
+                NSLog(@"EightFin offline playback: %@",
                     localURL.path);
 
                 /*
@@ -7202,7 +7202,7 @@ NFEnqueueOriginalDownloadForItem(
             batchID];
 
         NSLog(
-            @"NineFin season summary delivered");
+            @"EightFin season summary delivered");
     }
 }
 
@@ -7244,7 +7244,7 @@ NFEnqueueOriginalDownloadForItem(
     (NSNotification *)notification {
 
     NSLog(
-        @"NineFin background retry trigger: %@",
+        @"EightFin background retry trigger: %@",
         notification.name);
 
     [[NFDownloadManager sharedManager]
@@ -7270,7 +7270,7 @@ NFEnqueueOriginalDownloadForItem(
     if (![[AVAudioSession sharedInstance]
             setCategory:AVAudioSessionCategoryPlayback
             error:&audioError]) {
-        NSLog(@"NineFin audio session: %@", audioError);
+        NSLog(@"EightFin audio session: %@", audioError);
     }
 
     /*
@@ -7354,7 +7354,7 @@ NFEnqueueOriginalDownloadForItem(
     if (!NFNetworkRouteAvailable() &&
         hasDownloads) {
 
-        NSLog(@"NineFin startup: offline -> Scaricati");
+        NSLog(@"EightFin startup: offline -> Scaricati");
 
         NFDownloadsController *downloads =
             [[NFDownloadsController alloc]
@@ -7466,7 +7466,7 @@ NFEnqueueOriginalDownloadForItem(
     /*
      * Questa funzione decide già correttamente:
      *
-     * foreground -> toast NineFin
+     * foreground -> toast EightFin
      * background -> UILocalNotification
      */
     NFNotifyDownloadCompleted(
@@ -7481,7 +7481,7 @@ NFEnqueueOriginalDownloadForItem(
     (void)application;
 
     NSLog(
-        @"NineFin background: wake for session %@",
+        @"EightFin background: wake for session %@",
         identifier ?: @"<nil>");
 
 
@@ -7507,7 +7507,7 @@ NFEnqueueOriginalDownloadForItem(
 - (void)showLibrary {
     NFHomeController *library =
         [[NFHomeController alloc]
-            initWithParent:nil title:@"NineFin"];
+            initWithParent:nil title:@"EightFin"];
 
     UINavigationController *navigation =
         [[UINavigationController alloc]

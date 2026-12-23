@@ -3,7 +3,7 @@
 #import <UIKit/UIKit.h>
 
 static NSString * const NFDownloadErrorDomain =
-    @"dev.luke.ninefin.download";
+    @"org.eightfin.client.download";
 
 NSString * const NFDownloadManagerDidCompleteNotification =
     @"NFDownloadManagerDidCompleteNotification";
@@ -15,19 +15,19 @@ NSString * const NFDownloadManagerSeasonBatchDidFinishNotification =
     @"NFDownloadManagerSeasonBatchDidFinishNotification";
 
 static NSString * const NFDownloadBackgroundSessionIdentifier =
-    @"dev.luke.ninefin.background-downloads";
+    @"org.eightfin.client.background-downloads";
 
 static NSString * const NFDownloadQueueSequenceDefaultsKey =
-    @"NineFin.DownloadQueueSequence";
+    @"EightFin.DownloadQueueSequence";
 
 static NSString * const NFPendingQueueManifestDefaultsKey =
-    @"NineFin.DownloadPendingManifest.v1";
+    @"EightFin.DownloadPendingManifest.v1";
 
 static NSString * const NFSeasonNotificationBatchesDefaultsKey =
-    @"NineFin.SeasonNotificationBatches.v1";
+    @"EightFin.SeasonNotificationBatches.v1";
 
 static NSString * const NFSeasonNotificationOutboxDefaultsKey =
-    @"NineFin.SeasonNotificationOutbox.v1";
+    @"EightFin.SeasonNotificationOutbox.v1";
 
 @interface NFDownloadContext : NSObject
 
@@ -123,7 +123,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
 
 /*
  * Completion fornito da UIApplicationDelegate quando
- * NineFin viene risvegliata per eventi background.
+ * EightFin viene risvegliata per eventi background.
  */
 @property (copy, nonatomic, nullable)
     void (^backgroundEventsCompletionHandler)();
@@ -221,7 +221,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
         /*
          * Sessione persistente gestita da iOS.
          *
-         * I transfer continuano anche quando NineFin
+         * I transfer continuano anche quando EightFin
          * viene sospesa e possono sopravvivere a una
          * terminazione dell'app da parte del sistema.
          */
@@ -240,7 +240,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
             0;
 
         /*
-         * iOS può rilanciare NineFin per consegnare
+         * iOS può rilanciare EightFin per consegnare
          * gli eventi della background URL session.
          */
         configuration.sessionSendsLaunchEvents =
@@ -254,7 +254,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
             NO;
 
         /*
-         * La FIFO NineFin decide già quale task
+         * La FIFO EightFin decide già quale task
          * può essere attivo.
          */
         configuration.HTTPMaximumConnectionsPerHost =
@@ -263,7 +263,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
         NSOperationQueue *queue =
             [[NSOperationQueue alloc] init];
 
-        queue.name = @"dev.luke.ninefin.download.delegate";
+        queue.name = @"org.eightfin.client.download.delegate";
         queue.maxConcurrentOperationCount = 1;
 
         _session = [NSURLSession
@@ -272,14 +272,14 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
             delegateQueue:queue];
 
         NSLog(
-            @"NineFin background session ready: %@",
+            @"EightFin background session ready: %@",
             NFDownloadBackgroundSessionIdentifier);
 
         [self ensureDownloadsDirectory];
 
         /*
          * Recupera eventuali transfer posseduti da iOS
-         * dopo un precedente processo NineFin.
+         * dopo un precedente processo EightFin.
          */
         [self restoreBackgroundTasks];
     }
@@ -309,7 +309,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
     }
 
     NSLog(
-        @"NineFin persistent queue: "
+        @"EightFin persistent queue: "
          "authentication builder registered");
 
     [self startNextDownloadIfNeeded];
@@ -334,7 +334,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
 
     if (!builder) {
         NSLog(
-            @"NineFin persistent queue: "
+            @"EightFin persistent queue: "
              "authentication builder unavailable");
 
         return nil;
@@ -355,13 +355,13 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
 
 
     /*
-     * Gestiamo soltanto la sessione NineFin.
+     * Gestiamo soltanto la sessione EightFin.
      */
     if (![identifier isEqualToString:
             NFDownloadBackgroundSessionIdentifier]) {
 
         NSLog(
-            @"NineFin background: identifier inatteso %@",
+            @"EightFin background: identifier inatteso %@",
             identifier ?: @"<nil>");
 
         dispatch_async(
@@ -404,7 +404,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
 
 
     NSLog(
-        @"NineFin background: AppDelegate handler registered");
+        @"EightFin background: AppDelegate handler registered");
 
 
     if (handlerToCall) {
@@ -467,7 +467,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
             NSDictionary *record = object;
 
             /*
-             * v2: job logico NineFin.
+             * v2: job logico EightFin.
              * v1: task legacy rimasto nel manifest.
              *
              * Se iOS possiede ancora il task,
@@ -584,7 +584,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
     }
 
     NSLog(
-        @"NineFin logical queue restored: %lu job; "
+        @"EightFin logical queue restored: %lu job; "
          "legacy recovered=%lu, missing URL=%lu",
         (unsigned long)self.pendingJobs.count,
         (unsigned long)legacyRecovered,
@@ -595,7 +595,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
 #pragma mark - Background identity / restore
 
 /*
- * Snapshot persistente della FIFO NineFin.
+ * Snapshot persistente della FIFO EightFin.
  *
  * Salva soltanto dati non segreti.
  * Le credenziali verranno ricostruite tramite
@@ -620,7 +620,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
         if (!self.backgroundRestoreComplete) {
 
             NSLog(
-                @"NineFin manifest: waiting for initial restore");
+                @"EightFin manifest: waiting for initial restore");
 
             return;
         }
@@ -691,7 +691,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
     }
 
     NSLog(
-        @"NineFin queue manifest: %lu job",
+        @"EightFin queue manifest: %lu job",
         (unsigned long)records.count);
 }
 
@@ -760,7 +760,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
     if (!data.length) {
 
         NSLog(
-            @"NineFin background identity encode error: %@",
+            @"EightFin background identity encode error: %@",
             error);
 
         return nil;
@@ -801,7 +801,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
 
         if (error) {
             NSLog(
-                @"NineFin background identity decode error: %@",
+                @"EightFin background identity decode error: %@",
                 error);
         }
 
@@ -926,7 +926,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
 
 
 /*
- * Ricrea un NFDownloadContext anche se NineFin
+ * Ricrea un NFDownloadContext anche se EightFin
  * è stata rilanciata e i blocchi originali
  * non esistono più.
  */
@@ -1051,7 +1051,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
 
 
     NSLog(
-        @"NineFin background restored task %lu: %@",
+        @"EightFin background restored task %lu: %@",
         (unsigned long)task.taskIdentifier,
         itemId);
 
@@ -1105,14 +1105,14 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
 
 
         NSLog(
-            @"NineFin background restore complete: %lu task",
+            @"EightFin background restore complete: %lu task",
             (unsigned long)
                 downloadTasks.count);
 
 
         /*
          * Se il precedente task è già terminato
-         * mentre NineFin era fuori dalla RAM,
+         * mentre EightFin era fuori dalla RAM,
          * facciamo avanzare la FIFO.
          */
         [manager persistPendingQueueManifest];
@@ -1195,7 +1195,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
         [defaults synchronize];
     }
 
-    NSLog(@"NineFin season batch registered: %lu episodes",
+    NSLog(@"EightFin season batch registered: %lu episodes",
           (unsigned long)unique.count);
 
     return batchID;
@@ -1268,7 +1268,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
 
         [defaults synchronize];
 
-        NSLog(@"NineFin season batch sealed: %lu episodes",
+        NSLog(@"EightFin season batch sealed: %lu episodes",
               (unsigned long)accepted.count);
     }
 
@@ -1357,7 +1357,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
         [defaults synchronize];
 
         NSLog(
-            @"NineFin season summary outbox: acknowledged");
+            @"EightFin season summary outbox: acknowledged");
     }
 }
 
@@ -1485,7 +1485,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
     for (NSDictionary *info in ready) {
 
         NSLog(
-            @"NineFin season batch summary ready: %@",
+            @"EightFin season batch summary ready: %@",
             info[@"batchID"]);
 
         [[NSNotificationCenter defaultCenter]
@@ -1582,7 +1582,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
     if (belongsToBatch) {
 
         NSLog(
-            @"NineFin season batch result: %@ (%@)",
+            @"EightFin season batch result: %@ (%@)",
             itemId,
             success ? @"ok" : @"failed/cancelled");
 
@@ -1614,7 +1614,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
     if (pendingCount) {
 
         NSLog(
-            @"NineFin logical queue: retry %lu job",
+            @"EightFin logical queue: retry %lu job",
             (unsigned long)pendingCount);
     }
 
@@ -1646,7 +1646,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
      *
      * Decidiamo chi occupa il prossimo slot:
      * - task iOS legacy
-     * - job logico NineFin
+     * - job logico EightFin
      */
     @synchronized (self.contexts) {
 
@@ -1777,7 +1777,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
         [self persistPendingQueueManifest];
 
         NSLog(
-            @"NineFin FIFO reconciliation: completed file already exists");
+            @"EightFin FIFO reconciliation: completed file already exists");
 
         dispatch_async(dispatch_get_main_queue(), ^{
             [[NSNotificationCenter defaultCenter]
@@ -1847,7 +1847,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
              * temporaneamente indisponibile.
              */
             NSLog(
-                @"NineFin logical queue: "
+                @"EightFin logical queue: "
                  "authenticated request unavailable");
 
             return;
@@ -1980,7 +1980,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
             persistMaterializedTaskAfterResume = YES;
 
             NSLog(
-                @"NineFin logical task materialized: %@",
+                @"EightFin logical task materialized: %@",
                 startedItemId);
 
         } else {
@@ -1996,7 +1996,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
             } else {
 
                 NSLog(
-                    @"NineFin logical queue: "
+                    @"EightFin logical queue: "
                      "materialization failed");
             }
 
@@ -2015,7 +2015,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
     if (taskToStart) {
 
         NSLog(
-            @"NineFin download queue: starting %@",
+            @"EightFin download queue: starting %@",
             startedItemId ?: @"<unknown>");
 
         [taskToStart resume];
@@ -2025,7 +2025,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
             [self persistPendingQueueManifest];
 
             NSLog(
-                @"NineFin logical task resumed and manifest updated");
+                @"EightFin logical task resumed and manifest updated");
         }
 
         NSString *changedItemId =
@@ -2056,7 +2056,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
             inDomains:NSUserDomainMask] firstObject];
 
     return [documents URLByAppendingPathComponent:
-        @"NineFinDownloads"
+        @"EightFinDownloads"
         isDirectory:YES];
 }
 
@@ -2088,7 +2088,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
         error:&error];
 
     if (!result) {
-        NSLog(@"NineFin download directory error: %@",
+        NSLog(@"EightFin download directory error: %@",
               error);
     } else {
         [self excludeFromBackup:directory];
@@ -2112,7 +2112,7 @@ static NSString * const NFSeasonNotificationOutboxDefaultsKey =
     NSError *error = nil;
     if (![directory setResourceValue:@YES
             forKey:NSURLIsExcludedFromBackupKey error:&error]) {
-        NSLog(@"NineFin backup exclusion failed: %@", error);
+        NSLog(@"EightFin backup exclusion failed: %@", error);
     }
 }
 
@@ -2339,7 +2339,7 @@ static const unsigned long long NFMinimumFreeBytes =
 
     if (!files) {
         if (error) {
-            NSLog(@"NineFin download listing error: %@",
+            NSLog(@"EightFin download listing error: %@",
                   error);
         }
 
@@ -2362,7 +2362,7 @@ static const unsigned long long NFMinimumFreeBytes =
  * Il vecchio scheduling rimane invariato.
  */
 /*
- * Accodamento logico NineFin.
+ * Accodamento logico EightFin.
  *
  * NON crea NSURLSessionDownloadTask.
  * I transfer saranno materializzati uno alla volta
@@ -2371,7 +2371,7 @@ static const unsigned long long NFMinimumFreeBytes =
  * Il manifest conserva esclusivamente dati non segreti.
  */
 /*
- * FIFO classica NineFin.
+ * FIFO classica EightFin.
  *
  * Tutti i task vengono creati durante l'enqueue.
  * Soltanto il primo viene avviato; gli altri
@@ -2397,7 +2397,7 @@ static const unsigned long long NFMinimumFreeBytes =
 
     if (task) {
         NSLog(
-            @"NineFin FIFO legacy enqueue: task created");
+            @"EightFin FIFO legacy enqueue: task created");
     }
 
     return task != nil;
@@ -2461,7 +2461,7 @@ static const unsigned long long NFMinimumFreeBytes =
     }
 
     if (![self hasEnoughFreeSpace]) {
-        NSLog(@"NineFin download refused: low disk space");
+        NSLog(@"EightFin download refused: low disk space");
 
         if (completion) {
             NSError *error = [NSError
@@ -2522,7 +2522,7 @@ static const unsigned long long NFMinimumFreeBytes =
     if (!task.taskDescription.length) {
 
         NSLog(
-            @"NineFin background identity missing: %@",
+            @"EightFin background identity missing: %@",
             itemId);
     }
 
@@ -2541,7 +2541,7 @@ static const unsigned long long NFMinimumFreeBytes =
     [self persistPendingQueueManifest];
 
     NSLog(
-        @"NineFin download queued: %@ -> %@",
+        @"EightFin download queued: %@ -> %@",
         itemId,
         context.destinationURL.lastPathComponent);
 
@@ -2613,7 +2613,7 @@ static const unsigned long long NFMinimumFreeBytes =
         [self retryPendingDownloads];
 
         NSLog(
-            @"NineFin logical queue cancelled: %@",
+            @"EightFin logical queue cancelled: %@",
             itemId);
 
         NFDownloadCompletionBlock completion =
@@ -2648,7 +2648,7 @@ static const unsigned long long NFMinimumFreeBytes =
     if (!context)
         return;
 
-    NSLog(@"NineFin download cancel: %@",
+    NSLog(@"EightFin download cancel: %@",
           itemId);
 
     [context.task cancel];
@@ -2777,7 +2777,7 @@ static const unsigned long long NFMinimumFreeBytes =
             context.progress = 1.0;
 
             NSLog(
-                @"NineFin duplicate download: preserved existing file");
+                @"EightFin duplicate download: preserved existing file");
 
             return;
         }
@@ -2804,7 +2804,7 @@ static const unsigned long long NFMinimumFreeBytes =
     context.progress = 1.0;
     context.movedToDestination = YES;
 
-    NSLog(@"NineFin download complete: %@",
+    NSLog(@"EightFin download complete: %@",
           context.destinationURL.lastPathComponent);
 }
 
@@ -2850,7 +2850,7 @@ static const unsigned long long NFMinimumFreeBytes =
     }
 
     NSLog(
-        @"NineFin background: NSURLSession events finished");
+        @"EightFin background: NSURLSession events finished");
 
     if (completion || advanceQueue) {
 
@@ -2860,7 +2860,7 @@ static const unsigned long long NFMinimumFreeBytes =
             if (advanceQueue) {
 
                 NSLog(
-                    @"NineFin background FIFO: "
+                    @"EightFin background FIFO: "
                      "resuming after events");
 
                 [self retryPendingDownloads];
@@ -2953,7 +2953,7 @@ static const unsigned long long NFMinimumFreeBytes =
     [self persistPendingQueueManifest];
 
     NSLog(
-        @"NineFin download retry %@ (%@, attempt %ld, %@)",
+        @"EightFin download retry %@ (%@, attempt %ld, %@)",
         context.itemId,
         forceQuit ? @"force-quit" : @"network",
         (long)next.retryCount,
@@ -3100,7 +3100,7 @@ static const unsigned long long NFMinimumFreeBytes =
 
         if (removedPendingDuplicate || duplicateTasks.count)
             NSLog(
-                @"NineFin FIFO reconciliation: duplicate job reconciled");
+                @"EightFin FIFO reconciliation: duplicate job reconciled");
     }
 
     /*
@@ -3143,7 +3143,7 @@ static const unsigned long long NFMinimumFreeBytes =
             }];
 
         NSLog(
-            @"NineFin download completion event: %@",
+            @"EightFin download completion event: %@",
             title);
     }
 
@@ -3158,7 +3158,7 @@ static const unsigned long long NFMinimumFreeBytes =
     }
 
     if (finalError) {
-        NSLog(@"NineFin download error %@: %@",
+        NSLog(@"EightFin download error %@: %@",
               context.itemId,
               finalError);
     }
