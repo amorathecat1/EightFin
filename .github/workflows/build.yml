@@ -37,6 +37,10 @@ jobs:
           mv ios-sdks/iPhoneOS9.3.sdk "$THEOS/sdks/"
           curl -fLsS --retry 3 https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-x86_64.tar.xz -o "$RUNNER_TEMP/compiler.tar.xz"
           tar -xJf "$RUNNER_TEMP/compiler.tar.xz" -C "$THEOS/toolchain"
+      - name: Check legacy SDK and compiler
+        run: |
+          test -f "$THEOS/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/AVKit.framework/AVKit.tbd"
+          "$THEOS/toolchain/linux/iphone/bin/clang" --version
       - name: Compile and verify ARMv7 package
         run: |
           make -j2 FINALPACKAGE=1 package
